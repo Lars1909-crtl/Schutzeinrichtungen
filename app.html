@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schutzeinrichtungen Lern-App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: klar, ermutigend, wie ein gutes Ausbildungs-Werkzeug in der Werkstatt
+   IDEA: ein Maschinen-Bedienpult mit Warnschild-Gelb – Tasten, Anzeigen, Freigaben
+   PICTURE: das jeweils aktive Werkzeug (Karte, Quiz, Rechner, Schaltschrank) groß im ersten Bildschirm
+   COLOUR and TYPE: Signalgelb als Fläche, Graphit, Signalrot und Sicherheitsgrün als Zustände; Archivo breit + Inter
+   LAYOUT: gelbe Kopfleiste mit Fortschritt, Tasten-Navigation, darunter eine ruhige Arbeitsfläche bis 1100px */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121316);--ink:light-dark(#16181d,#eceef2);--mut:light-dark(#5b626e,#a0a7b3);
+--line:light-dark(#e2e4e9,#2b2e35);--panel:light-dark(#f4f5f7,#1b1d22);--panel2:light-dark(#ffffff,#22252b);
+--yel:#ffc400;--yelInk:#16181d;--red:light-dark(#c8102e,#ff5a6e);--grn:light-dark(#138a4b,#3ccf7f);
+--redBg:light-dark(#fde8eb,#3a1a20);--grnBg:light-dark(#e3f5ea,#13301f);--yelBg:light-dark(#fff6d6,#2f2810)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.disp{font-family:Archivo,Inter,sans-serif;font-stretch:112%;letter-spacing:-.01em}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+header{background:var(--yel);color:var(--yelInk)}
+header .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between;padding-top:26px;padding-bottom:22px}
+header h1{margin:0;font-size:clamp(28px,4.4vw,44px);line-height:1.05;font-weight:800;text-wrap:balance}
+header p{margin:6px 0 0;font-size:15px;max-width:46ch}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:rgba(255,255,255,.55);border-radius:10px;padding:8px 12px;min-width:112px}
+.stat b{display:block;font:800 22px/1.1 Archivo,Inter,sans-serif;font-stretch:112%}
+.stat span{font-size:13px}
+.haz{height:10px;background:repeating-linear-gradient(-45deg,#16181d 0 10px,var(--yel) 10px 22px)}
+nav{border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
+nav .wrap{display:flex;gap:8px;overflow-x:auto;padding-top:10px;padding-bottom:10px}
+nav a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);min-height:44px;display:flex;align-items:center;background:var(--panel2)}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{padding:28px 0 56px}
+section[data-view]{display:none}section[data-view].on{display:block}
+h2{font-size:clamp(24px,3vw,32px);margin:0 0 4px;line-height:1.1}
+.lead{color:var(--mut);margin:0 0 20px;max-width:70ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chip{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer;font-size:14px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--yel);color:var(--yelInk);border-color:var(--yel)}
+.btn{border:0;border-radius:10px;padding:12px 18px;min-height:46px;font-weight:700;cursor:pointer;background:var(--panel);border:1px solid var(--line)}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.ok{background:var(--grn);color:#fff;border-color:var(--grn)}
+.btn.no{background:var(--panel2);color:var(--red);border-color:var(--red)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bar{height:8px;border-radius:99px;background:var(--panel);overflow:hidden;margin:6px 0 18px}
+.bar i{display:block;height:100%;background:var(--grn);width:0;transition:width .3s}
+/* Lernkarten */
+.deck{perspective:1400px;margin-bottom:16px}
+.card{position:relative;width:100%;min-height:300px;cursor:pointer;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.7,.2,1);border:0;padding:0;background:none;text-align:left}
+.card.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;padding:clamp(20px,4vw,36px);display:flex;flex-direction:column;justify-content:center;gap:12px}
+.front{background:var(--panel2);border:2px solid var(--ink);box-shadow:0 8px 0 var(--yel)}
+.back{background:var(--yelBg);border:2px solid var(--yel);transform:rotateY(180deg)}
+.face .cat{font-size:13px;font-weight:700;color:var(--mut)}
+.face .q{font:700 clamp(21px,2.8vw,28px)/1.25 Archivo,Inter,sans-serif;font-stretch:108%;text-wrap:balance}
+.face .a{font-size:17px;line-height:1.55;max-width:68ch}
+.face .hint{font-size:13px;color:var(--mut);margin-top:auto}
+.known{display:inline-block;font-size:12px;font-weight:700;color:var(--grn);background:var(--grnBg);border-radius:6px;padding:2px 8px;align-self:flex-start}
+.cardnav{justify-content:space-between}
+/* Quiz */
+.qbox{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3.4vw,32px);max-width:820px}
+.qmeta{font-size:13px;color:var(--mut);font-weight:600;margin-bottom:6px}
+.qq{font:700 clamp(20px,2.6vw,26px)/1.3 Archivo,Inter,sans-serif;font-stretch:106%;margin:0 0 18px;text-wrap:balance}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:14px 16px;min-height:52px;cursor:pointer;font-size:16px}
+.opt .k{flex:none;width:28px;height:28px;border-radius:8px;background:var(--panel);display:grid;place-items:center;font-weight:800;font-size:14px}
+.opt.right{border-color:var(--grn);background:var(--grnBg)}.opt.right .k{background:var(--grn);color:#fff}
+.opt.wrong{border-color:var(--red);background:var(--redBg)}.opt.wrong .k{background:var(--red);color:#fff}
+.opt:disabled{cursor:default}
+.expl{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--panel);font-size:15px}
+.expl b{display:block;margin-bottom:2px}
+.score{font:800 clamp(56px,9vw,96px)/1 Archivo,Inter,sans-serif;font-stretch:115%}
+.review{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.review li{background:var(--panel);border-radius:12px;padding:12px 14px;font-size:15px}
+.review li b{display:block}
+/* Rechner */
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px;align-items:start}
+.panel{background:var(--panel);border-radius:16px;padding:clamp(16px,3vw,26px)}
+.field{display:grid;gap:4px;margin-bottom:14px}
+.field label{font-size:14px;font-weight:600}
+.field .in{display:flex;align-items:center;gap:8px}
+.field input,.field select{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);min-height:46px}
+.field .u{font-size:14px;color:var(--mut);width:34px;flex:none}
+.res{background:var(--ink);color:var(--bg);border-radius:16px;padding:clamp(18px,3vw,28px)}
+.res .lbl{font-size:14px;opacity:.8}
+.res .big{font:800 clamp(48px,8vw,80px)/1 Archivo,Inter,sans-serif;font-stretch:115%;white-space:nowrap}
+.res .big small{font-size:.4em;font-weight:700}
+.seg{display:flex;height:38px;border-radius:8px;overflow:hidden;margin:18px 0 6px;background:rgba(255,255,255,.12)}
+.seg div{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;color:#16181d}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;opacity:.85}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.steps{margin:16px 0 0;padding:0 0 0 20px;font-size:15px;line-height:1.6}
+.steps li{margin-bottom:4px}
+.note{font-size:13px;color:var(--mut);margin-top:12px}
+.task{margin-top:26px}
+.taskq{font-size:17px;margin:0 0 14px}
+.fb{margin-top:14px;padding:14px 16px;border-radius:12px;font-size:15px}
+.fb.good{background:var(--grnBg)}.fb.bad{background:var(--redBg)}
+/* Risikograph */
+.sfp{display:grid;gap:14px;margin-bottom:18px}
+.grp .t{font-size:14px;font-weight:700;margin-bottom:6px}
+.tog{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tog button{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;min-height:56px}
+.tog button b{display:block;font-size:15px}
+.tog button span{font-size:13px;color:var(--mut)}
+.tog button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tog button[aria-pressed=true] span{color:inherit;opacity:.75}
+.plrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:16px 0 8px}
+.plrow div{height:64px;border-radius:10px;display:grid;place-items:center;font:800 26px Archivo,Inter,sans-serif;color:#fff;opacity:.28;transition:opacity .2s,transform .2s}
+.plrow div.on{opacity:1;transform:translateY(-4px)}
+.path{font:700 18px Archivo,Inter,sans-serif;font-stretch:108%}
+.scen{font-size:17px;margin:0 0 16px;max-width:70ch}
+.mark{font-weight:700}.mark.good{color:var(--grn)}.mark.bad{color:var(--red)}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:13px}
+footer .wrap{padding-top:18px;padding-bottom:24px}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.card{min-height:340px}.stat{min-width:0;flex:1}.stats{width:100%}}
+@media(prefers-reduced-motion:reduce){.card,.bar i,.plrow div{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Schutzeinrichtungen<br>Lern-App</h1>
+      <p>Funktionsweise, Auswahl, Einstellung und elektrischer Schutz – trainiert mit den Inhalten deiner Ausarbeitung.</p>
+    </div>
+    <div class="stats" aria-label="Lernfortschritt">
+      <div class="stat"><b id="stK">0/0</b><span>Karten gewusst</span></div>
+      <div class="stat"><b id="stQ">–</b><span>Quiz-Bestwert</span></div>
+      <div class="stat"><b id="stR">0</b><span>Aufgaben gelöst</span></div>
+    </div>
+  </div>
+</header>
+<div class="haz" aria-hidden="true"></div>
+<nav aria-label="Bereiche"><div class="wrap">
+  <a href="#karten">Lernkarten</a>
+  <a href="#quiz">Quiz</a>
+  <a href="#abstand">Sicherheitsabstand</a>
+  <a href="#elektrik">Schaltschrank</a>
+</div></nav>
+
+<main class="wrap">
+  <section data-view="karten">
+    <h2>Lernkarten</h2>
+    <p class="lead">Lies die Frage, antworte im Kopf und dreh die Karte um (Klick oder Leertaste). Was du sicher weißt, markierst du als gewusst.</p>
+    <div class="chips" id="cats"></div>
+    <div class="row" style="justify-content:space-between"><span id="kInfo" style="font-size:14px;font-weight:600"></span>
+      <label class="row" style="font-size:14px;gap:6px"><input type="checkbox" id="onlyOpen"> nur offene Karten</label></div>
+    <div class="bar"><i id="kBar"></i></div>
+    <div class="deck"><button class="card" id="card" aria-label="Karte umdrehen">
+      <div class="face front"><span class="cat" id="cCat"></span><div class="q" id="cQ"></div><span class="hint">Zum Umdrehen klicken</span></div>
+      <div class="face back"><span class="cat">Antwort</span><div class="a" id="cA"></div><span class="known" id="cKnown" hidden>gewusst</span></div>
+    </button></div>
+    <div class="row cardnav">
+      <div class="row"><button class="btn" id="prev">Zurück</button><button class="btn" id="mix">Mischen</button></div>
+      <div class="row"><button class="btn no" id="again">Nochmal</button><button class="btn ok" id="got">Gewusst</button></div>
+    </div>
+  </section>
+
+  <section data-view="quiz">
+    <h2>Quiz</h2>
+    <p class="lead">Zehn zufällige Fragen aus allen Kapiteln. Nach jeder Antwort siehst du die Erklärung.</p>
+    <div class="qbox" id="quizBox"></div>
+  </section>
+
+  <section data-view="abstand">
+    <h2>Sicherheitsabstand nach DIN EN ISO 13855:2024</h2>
+    <p class="lead">Senkrechter Lichtvorhang, Auflösung bis 40 mm: S = K · T + D<sub>DS</sub> + Z (Ausgabe 2024). In der Ausgabe 2010 hieß die Formel S = K · T + C – C und D<sub>DS</sub> werden gleich berechnet. Ändere die Werte und sieh, wie sich der Abstand verändert.</p>
+    <div class="grid2">
+      <div class="panel">
+        <div class="field"><label for="tL">Ansprechzeit Lichtvorhang</label><div class="in"><input id="tL" type="number" min="0" step="1" value="15"><span class="u">ms</span></div></div>
+        <div class="field"><label for="tS">Reaktionszeit Sicherheitssteuerung</label><div class="in"><input id="tS" type="number" min="0" step="1" value="15"><span class="u">ms</span></div></div>
+        <div class="field"><label for="tN">Nachlaufzeit der Maschine</label><div class="in"><input id="tN" type="number" min="0" step="1" value="170"><span class="u">ms</span></div></div>
+        <div class="field"><label for="dd">Auflösung d des Lichtvorhangs</label><div class="in"><select id="dd"><option value="14">14 mm – Fingerschutz</option><option value="20">20 mm</option><option value="30">30 mm – Handschutz</option><option value="40">40 mm</option></select><span class="u"></span></div></div>
+        <div class="field"><label for="zz">Zuschlag Z (Herstellerangabe)</label><div class="in"><input id="zz" type="number" min="0" step="1" value="0"><span class="u">mm</span></div></div>
+      </div>
+      <div class="res" aria-live="polite">
+        <div class="lbl">Einzustellender Trennungsabstand</div>
+        <div class="big" id="sOut">400 <small>mm</small></div>
+        <div class="seg" id="segBar"></div>
+        <div class="legend"><span><i style="background:#ffc400"></i>K · T</span><span><i style="background:#ff8a5c"></i>D<sub>DS</sub></span><span><i style="background:#8fd3ff"></i>Z</span><span><i style="background:#cfd3da"></i>Aufrundung auf Mindestwert</span></div>
+        <ol class="steps" id="steps"></ol>
+      </div>
+    </div>
+    <div class="task panel">
+      <h3 style="margin:0 0 6px;font-size:20px">Übungsaufgabe</h3>
+      <p class="taskq" id="taskQ"></p>
+      <div class="row"><div class="field" style="margin:0;width:200px"><label for="taskIn">Dein Ergebnis S</label><div class="in"><input id="taskIn" type="number" step="1" inputmode="decimal"><span class="u">mm</span></div></div>
+        <button class="btn main" id="taskChk" style="align-self:flex-end">Prüfen</button><button class="btn" id="taskNew" style="align-self:flex-end">Neue Aufgabe</button></div>
+      <div id="taskFb"></div>
+    </div>
+  </section>
+
+  <section data-view="elektrik">
+    <h2>Schaltschrank: Motorschutz, Leitungsschutz, Sicherheitsregeln</h2>
+    <p class="lead">Drei Übungen zu Kapitel 5: Stell den Motorschutzschalter richtig ein, wähle den Leitungsschutzschalter nach I<sub>b</sub> ≤ I<sub>n</sub> ≤ I<sub>z</sub> und bring die fünf Sicherheitsregeln in die richtige Reihenfolge.</p>
+    <div class="grid2">
+      <div class="panel">
+        <h3 style="margin:0 0 12px;font-size:20px">Motorschutzschalter einstellen</h3>
+        <div class="field"><label for="mP">Leistung P</label><div class="in"><input id="mP" type="number" min="0.1" step="0.1" value="7.5"><span class="u">kW</span></div></div>
+        <div class="field"><label for="mU">Spannung U</label><div class="in"><input id="mU" type="number" min="1" step="1" value="400"><span class="u">V</span></div></div>
+        <div class="field"><label for="mC">Leistungsfaktor cos φ</label><div class="in"><input id="mC" type="number" min="0.1" max="1" step="0.01" value="0.85"><span class="u"></span></div></div>
+        <div class="field"><label for="mE">Wirkungsgrad η</label><div class="in"><input id="mE" type="number" min="0.1" max="1" step="0.01" value="0.88"><span class="u"></span></div></div>
+        <div class="field"><label for="mA">Anlauf und Einbauort</label><div class="in"><select id="mA"><option value="d">Direktanlauf – Motorschutz in der Zuleitung</option><option value="sd">Stern-Dreieck – Motorschutz im Wicklungsstrang</option></select><span class="u"></span></div></div>
+      </div>
+      <div class="res" aria-live="polite">
+        <div class="lbl">Einstellwert am Motorschutzschalter</div>
+        <div class="big" id="mOut">14,5 <small>A</small></div>
+        <ol class="steps" id="mSteps"></ol>
+        <p style="opacity:.8;font-size:14px;margin:14px 0 0">Steht ein Typenschild am Motor, gilt immer dessen Bemessungsstrom. Ein zu hoher Wert lässt den Motor ungeschützt.</p>
+      </div>
+    </div>
+    <div class="task panel">
+      <h3 style="margin:0 0 6px;font-size:20px">Übung: Leitungsschutzschalter auswählen</h3>
+      <p class="taskq" id="lsQ"></p>
+      <div class="opts" id="lsOpts" style="grid-template-columns:repeat(auto-fit,minmax(90px,1fr))"></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="lsNew">Neue Aufgabe</button></div>
+      <div id="lsFb"></div>
+    </div>
+    <div class="task panel">
+      <h3 style="margin:0 0 6px;font-size:20px">Übung: Die fünf Sicherheitsregeln</h3>
+      <p class="taskq">Tippe die Regeln in der Reihenfolge an, in der du sie vor Arbeiten am Schaltschrank anwendest.</p>
+      <div class="opts" id="rgOpts"></div>
+      <ol class="steps" id="rgDone"></ol>
+      <div class="row" style="margin-top:12px"><button class="btn" id="rgNew">Neu mischen</button></div>
+      <div id="rgFb"></div>
+    </div>
+  </section>
+
+</main>
+<footer><div class="wrap">Inhalte aus der Ausarbeitung „Schutzeinrichtungen in der Mechatronik“ (Lars, E2ME2) · Normen: DIN EN ISO 13849-1/-2, 13850, 13851, 13855, 13857, 14119, 14120; DIN EN 60204-1; IEC 61496; DIN VDE 0100-410, 0100-430, 0105-100. Dein Fortschritt wird nur in diesem Browser gespeichert.</div></footer>
+
+<script>
+{
+const CARDS=[["Funktionsweise", "Was unterscheidet trennende von nicht-trennenden Schutzeinrichtungen?", "Trennende sind ein körperliches Hindernis zwischen Mensch und Gefahrstelle (z. B. Tür, Zaun). Bei nicht-trennenden bleibt der Zugang frei – sie erkennen den Menschen oder halten ihn an einem sicheren Ort (Lichtvorhang, Laserscanner, Zweihandschaltung)."], ["Funktionsweise", "Welche Norm gilt für feststehende trennende Schutzeinrichtungen und was fordert sie?", "DIN EN ISO 14120: Abdeckungen dürfen sich nur mit Werkzeug öffnen lassen, und die Schrauben sollen nach dem Lösen an der Abdeckung oder Maschine bleiben."], ["Funktionsweise", "Wovon hängt bei einem Schutzzaun der Abstand zur Gefahrstelle ab?", "Von Höhe und Größe der Öffnungen (DIN EN ISO 13857): Je größer die Öffnungen, desto weiter muss der Zaun weg sein."], ["Funktionsweise", "Wann eignen sich feststehende Schutzeinrichtungen – und wann nicht?", "Wenn man selten eingreifen muss. Vorteil: keine Steuerung nötig. Nachteil: Für jeden Eingriff braucht man Werkzeug."], ["Funktionsweise", "Welche vier Bauarten von Verriegelungseinrichtungen kennt die DIN EN ISO 14119?", "Bauart 1: mechanisch, nicht codiert (Rollenhebel). Bauart 2: mechanisch, codiert (Schalter mit Betätiger). Bauart 3: berührungslos, nicht codiert (induktiver Sensor, Magnetschalter). Bauart 4: berührungslos, codiert (codierter Magnet)."], ["Funktionsweise", "Welche drei Codierungsstufen gibt es?", "Niedrig: 1 bis 9 mögliche Codes. Mittel: bis 1000 Codes. Hoch: mehr als 1000 Codes."], ["Funktionsweise", "Wann braucht man eine Zuhaltung statt einer einfachen Verriegelung?", "Wenn die Maschine nachläuft, z. B. eine Frässpindel. Die Zuhaltung hält die Tür zu, bis die Maschine stillsteht."], ["Funktionsweise", "Was ist der Unterschied zwischen Ruhestrom- und Arbeitsstromprinzip?", "Ruhestrom: Eine Feder hält zu, ein Magnet entriegelt nur bei Freigabe – bei Stromausfall bleibt die Tür zu (bevorzugt für Personenschutz). Arbeitsstrom: Ein Magnet hält zu – bei Stromausfall geht die Tür auf."], ["Funktionsweise", "Welche Entriegelungen gibt es an einer Zuhaltung?", "Fluchtentriegelung auf der Innenseite, Notentriegelung von außen und Hilfsentriegelung für Montagearbeiten (nur mit Werkzeug)."], ["Funktionsweise", "Wie funktioniert ein Sicherheitslichtvorhang?", "Zwischen Sender und Empfänger verlaufen viele Infrarotstrahlen. Wird ein Strahl unterbrochen, schalten die beiden sicheren Ausgänge (OSSD) ab, und die Sicherheitssteuerung stoppt die gefährliche Bewegung."], ["Funktionsweise", "Was gibt die Auflösung eines Lichtvorhangs an?", "Wie groß ein Gegenstand mindestens sein muss, damit er sicher erkannt wird: 14 mm erkennt Finger, 30 mm Hände."], ["Funktionsweise", "Was ist ein Mehrstrahl-Lichtgitter?", "Ein Lichtgitter mit zwei, drei oder vier Strahlen für Zugänge, bei denen nur ganze Personen erkannt werden müssen."], ["Funktionsweise", "Was ist der Unterschied zwischen Warnfeld und Schutzfeld beim Laserscanner?", "Im Warnfeld wird die Maschine langsamer, im Schutzfeld bleibt sie stehen. Bei FTS kann der Scanner je nach Geschwindigkeit zwischen Feldern umschalten."], ["Funktionsweise", "Was ist Muting, was ist Blanking?", "Muting: Der Lichtvorhang wird kurz überbrückt, während Material durchfährt – Zusatzsensoren unterscheiden Material und Person. Blanking: Einzelne Strahlen werden gezielt ausgeblendet, z. B. für ein Förderband."], ["Funktionsweise", "Was macht eine Wiederanlaufsperre?", "Nach einer Unterbrechung läuft die Maschine erst wieder an, wenn jemand außerhalb des Gefahrenbereichs eine Quittiertaste drückt."], ["Funktionsweise", "Welche Nachteile haben berührungslos wirkende Schutzeinrichtungen?", "Sie halten keine wegfliegenden Teile oder Späne zurück und funktionieren nur bei Maschinen, die schnell genug anhalten."], ["Funktionsweise", "Wie funktioniert eine Zweihandschaltung (DIN EN ISO 13851)?", "Der Bediener muss zwei Taster gleichzeitig drücken, damit sich die Maschine bewegt. Lässt er einen los, stoppt die Bewegung. So bleiben beide Hände außerhalb des Gefahrenraums."], ["Funktionsweise", "Welche Typen von Zweihandschaltungen gibt es?", "Typ 1: einfache Zweihandschaltung. Typ 2: vor jedem neuen Start müssen beide Taster losgelassen werden. Typ 3: zusätzlich müssen beide Taster innerhalb von 0,5 s gedrückt werden."], ["Funktionsweise", "Wofür wird ein Zustimmtaster verwendet?", "Beim Einrichten und Programmieren, z. B. am Handbediengerät eines Roboters. Bewegungen werden nur freigegeben, solange der Bediener aktiv zustimmt."], ["Funktionsweise", "Was ist der Unterschied zwischen Not-Halt und Not-Aus?", "Not-Halt stoppt eine gefährliche Bewegung (DIN EN ISO 13850). Not-Aus schaltet die elektrische Energie ab und wird bei elektrischen Gefährdungen eingesetzt (DIN EN 60204-1)."], ["Funktionsweise", "Warum sind die Kontakte eines Not-Aus-Schalters zwangsöffnend?", "Beim Betätigen des Pilztasters werden die Öffner mechanisch zwangsläufig geöffnet – der Stromkreis wird sicher getrennt."], ["Funktionsweise", "Wie viele Maschinen sind laut HVBG-Report 2006 von Manipulation betroffen?", "Mindestens 37 % der ortsfesten Maschinen, zeitweise oder dauerhaft. Meist, um schneller oder bequemer zu arbeiten."], ["Funktionsweise", "Was folgt aus dem Manipulationsproblem für die Planung?", "Schutzeinrichtungen sollten die Arbeit möglichst wenig behindern – sonst ist die Versuchung groß, sie zu überbrücken."], ["Auswahl", "Aus welchen drei Teilen besteht eine Sicherheitsfunktion?", "Sensor (erfasst), Logik (wertet aus) und Aktor (schaltet die gefährliche Bewegung ab)."], ["Auswahl", "Was gibt der Performance Level (PL) an?", "Wie zuverlässig eine Sicherheitsfunktion arbeiten muss – nach DIN EN ISO 13849-1 von PL a bis PL e (höchste Stufe)."], ["Auswahl", "Was unterscheidet Kategorie B, 1 und 2?", "Alle sind einkanalig. B: Standardkomponenten. 1: erprobte Komponenten, Ausfall unwahrscheinlicher. 2: zusätzlich eine Prüffunktion in Intervallen."], ["Auswahl", "Was unterscheidet Kategorie 3 und 4?", "Beide zweikanalig. Kat. 3: ein Einzelfehler führt nicht zum Verlust der Funktion, die meisten werden erkannt. Kat. 4: so starke Diagnose, dass selbst eine Ansammlung unerkannter Fehler die Funktion nicht verliert."], ["Auswahl", "Was bedeuten MTTFd, DC und CCF?", "MTTFd: mittlere Zeit bis zum gefährlichen Ausfall eines Kanals. DC: Diagnoseabdeckung. CCF: Schutz vor Fehlern durch gemeinsame Ursache."], ["Auswahl", "Warum ist CCF bei zweikanaligen Systemen wichtig?", "Zwei Kanäle, die durch eine gemeinsame Ursache ausfallen, sind faktisch nur ein Kanal."], ["Auswahl", "Welche Schutzeinrichtung passt bei seltenem Eingriff oder wegfliegenden Teilen?", "Eine feststehende trennende Schutzeinrichtung (Verkleidung, Schutzzaun)."], ["Auswahl", "Welche Schutzeinrichtung passt bei häufigem Eingriff und schnell anhaltender Maschine?", "Ein Lichtvorhang oder Lichtgitter – keine Tür muss geöffnet werden."], ["Auswahl", "Welche Schutzeinrichtung passt bei langem Nachlauf?", "Eine bewegliche trennende Schutzeinrichtung mit Zuhaltung."], ["Auswahl", "Wann ist eine Zweihandschaltung ungeeignet?", "Wenn mehrere Personen am Gefahrbereich stehen – sie schützt nur die Hände des Bedieners."], ["Einstellung", "Wie lautet die Formel für den Sicherheitsabstand nach ISO 13855 (2010)?", "S = K · T + C. S: Abstand in mm, K: Annäherungsgeschwindigkeit, T: Ansprechzeit + Nachlaufzeit, C: Eindringabstand abhängig von der Auflösung d."], ["Einstellung", "Was hat sich mit der Ausgabe 2024 der ISO 13855 geändert?", "S = K · T + DDS + Z. C heißt jetzt DDS, der Zuschlag Z ist neu, und der Mindestabstand heißt Trennungsabstand."], ["Einstellung", "Welche Werte hat K?", "2000 mm/s. Ist S damit größer als 500 mm, darf mit 1600 mm/s gerechnet werden – S muss dann aber mindestens 500 mm sein."], ["Einstellung", "Woraus setzt sich die Anhaltezeit T zusammen?", "T = t1 (Ansprechzeit der Schutzeinrichtung) + t2 (Nachlaufzeit der Maschine)."], ["Einstellung", "Wie wird die Nachlaufzeit gemessen?", "Mit einem Nachlaufmessgerät, unter ungünstigsten Bedingungen (größte Last, höchste Geschwindigkeit), mehrmals – der größte Wert zählt."], ["Einstellung", "Warum muss die Nachlaufzeit regelmäßig nachgemessen werden?", "Bremsen verschleißen. Wird der Nachlauf länger, reicht der eingestellte Abstand irgendwann nicht mehr aus."], ["Einstellung", "Was ist Stoppkategorie 0?", "Ungesteuertes Stillsetzen durch sofortige Energieabschaltung – der Motor trudelt aus oder wird mechanisch gebremst. Für den Gefahrenfall erlaubt."], ["Einstellung", "Was ist Stoppkategorie 1?", "Gesteuertes Stillsetzen an einer Rampe, Energie wird erst im Stillstand abgeschaltet. Für den Gefahrenfall erlaubt."], ["Einstellung", "Was ist Stoppkategorie 2 – und wofür darf sie nicht verwendet werden?", "Gesteuertes Stillsetzen, die Energie bleibt im Stillstand an. Nicht für die Abschaltung im Gefahrenfall, nur z. B. beim Betriebsartenwechsel."], ["Einstellung", "Wie heißt die Prüfung aller Sicherheitsfunktionen vor der Inbetriebnahme?", "Validierung nach DIN EN ISO 13849-2."], ["Elektrik", "Welche drei Stufen des Schutzes gegen elektrischen Schlag unterscheidet DIN VDE 0100-410?", "Basisschutz (Isolierung, Abdeckung), Fehlerschutz (Schutzleiter + automatische Abschaltung) und zusätzlicher Schutz (RCD 30 mA)."], ["Elektrik", "Was passiert bei einem Körperschluss im TN-System?", "Der Fehlerstrom fließt über den Schutzleiter zurück und ist so groß, dass der LS-Schalter schnell abschaltet."], ["Elektrik", "Welche Abschaltbedingung gilt für den Fehlerschutz?", "Zs · Ia ≤ U0. Endstromkreise müssen bei 230 V in 0,4 s abschalten, Verteilerstromkreise in 5 s."], ["Elektrik", "Wie groß darf Zs bei einem B16 sein?", "Ia = 5 · 16 A = 80 A, also Zs ≤ 230 V / 80 A ≈ 2,88 Ω."], ["Elektrik", "Welche zwei Auslöser hat ein Leitungsschutzschalter?", "Thermisch (Bimetall, bei Überlast) und magnetisch (Spule mit Schlaganker, bei Kurzschluss in Millisekunden)."], ["Elektrik", "Wo lösen die Charakteristiken B, C und D magnetisch aus?", "B: 3 bis 5 × In, C: 5 bis 10 × In, D: 10 bis 20 × In."], ["Elektrik", "Was gilt thermisch für einen LS-Schalter?", "Bei 1,13 · In darf er eine Stunde nicht auslösen, bei 1,45 · In muss er innerhalb einer Stunde auslösen."], ["Elektrik", "Nach welcher Regel wird ein LS-Schalter ausgewählt?", "Ib ≤ In ≤ Iz (DIN VDE 0100-430): Betriebsstrom ≤ Bemessungsstrom ≤ Strombelastbarkeit der Leitung."], ["Elektrik", "Wie funktioniert ein Fehlerstrom-Schutzschalter (RCD)?", "Ein Summenstromwandler vergleicht hin- und rückfließenden Strom. Fließt ein Teil über PE oder einen Menschen ab, entsteht ein Differenzstrom, und der RCD schaltet alle Leiter ab."], ["Elektrik", "Warum braucht man an Frequenzumrichtern oft einen RCD Typ B?", "Dreiphasige Umrichter können glatte Gleichfehlerströme erzeugen, die einen RCD Typ A unwirksam machen. Typ B erfasst sie."], ["Elektrik", "Wie stellt man einen Motorschutzschalter ein?", "Auf den Bemessungsstrom vom Typenschild. Bei Stern-Dreieck im Wicklungsstrang auf das 0,58-Fache."], ["Elektrik", "Warum reicht ein normaler LS-Schalter als Motorschutz nicht gut?", "Der Anlaufstrom eines Motors beträgt das 6- bis 8-Fache des Nennstroms."], ["Elektrik", "Welche Anforderungen hat der Hauptschalter (DIN EN 60204-1)?", "Er trennt alle Außenleiter vom Netz und muss sich in der Aus-Stellung abschließen lassen."], ["Elektrik", "Wie lauten die fünf Sicherheitsregeln (DIN VDE 0105-100)?", "1. Freischalten 2. Gegen Wiedereinschalten sichern 3. Spannungsfreiheit allpolig feststellen 4. Erden und kurzschließen 5. Benachbarte, unter Spannung stehende Teile abdecken oder abschranken."], ["Elektrik", "Welche Aufgabe hat das PNOZ X3P im Schaltschrank?", "Es ist die Logik der Sicherheitsfunktion: wertet z. B. einen Not-Halt zweikanalig aus und schaltet über seine Sicherheitskontakte die Schütze ab."], ["Elektrik", "Wozu liegen die Öffner der Schütze im Rückführkreis des PNOZ?", "Nur wenn beide Schütze wirklich abgefallen sind, kann mit dem Reset-Taster wieder freigegeben werden. Ein verschweißtes Schütz wird so erkannt."], ["Elektrik", "Ist die SIMATIC S7-1500 im Schrank eine Sicherheitssteuerung?", "Nein. Sie steuert den normalen Ablauf. Die Sicherheitsfunktion läuft getrennt über das PNOZ."]];
+const QUIZ=[["Welche Schutzeinrichtung ist trennend?", ["Lichtvorhang", "Schutzzaun", "Laserscanner", "Zweihandschaltung"], 1, "Ein Schutzzaun ist ein körperliches Hindernis. Die anderen lassen den Zugang frei."], ["Womit darf sich eine feste Abdeckung nach DIN EN ISO 14120 öffnen lassen?", ["Mit der Hand", "Nur mit Werkzeug", "Mit einem Schlüsselschalter", "Über die SPS"], 1, "Feste Abdeckungen dürfen sich nur mit Werkzeug öffnen lassen."], ["Ein Rollenhebel-Schalter an einer Schutztür ist welche Bauart nach DIN EN ISO 14119?", ["Bauart 1", "Bauart 2", "Bauart 3", "Bauart 4"], 0, "Bauart 1: mechanisch, nicht codiert – leicht zu manipulieren, deshalb verdeckt einbauen."], ["Ab wie vielen möglichen Codes gilt eine Codierung als hoch?", ["Ab 10", "Ab 100", "Mehr als 1000", "Mehr als 10 000"], 2, "Niedrig 1–9, mittel bis 1000, hoch über 1000."], ["Eine Frässpindel läuft nach dem Abschalten nach. Was braucht die Schutztür?", ["Nur eine Verriegelung", "Eine Zuhaltung", "Ein Warnschild", "Eine Abdeckung ohne Schalter"], 1, "Die Zuhaltung hält die Tür zu, bis die Spindel stillsteht."], ["Was passiert beim Ruhestromprinzip bei Stromausfall?", ["Die Tür geht auf", "Die Tür bleibt zu", "Die Maschine startet", "Der Not-Halt löst aus"], 1, "Eine Feder hält die Tür zu – deshalb wird das Ruhestromprinzip für den Personenschutz bevorzugt."], ["Wie heißen die sicheren Ausgänge eines Lichtvorhangs?", ["PNOZ", "OSSD", "STO", "RCD"], 1, "OSSD = Output Signal Switching Device."], ["Welche Auflösung braucht ein Lichtvorhang, um Finger zu erkennen?", ["14 mm", "30 mm", "40 mm", "70 mm"], 0, "14 mm für Finger, 30 mm für Hände."], ["Was passiert, wenn jemand das Warnfeld eines Laserscanners betritt?", ["Die Maschine stoppt", "Die Maschine wird langsamer", "Nichts", "Der Not-Aus löst aus"], 1, "Im Warnfeld wird verlangsamt, im Schutzfeld gestoppt."], ["Was ist Blanking?", ["Kurzes Überbrücken des ganzen Lichtvorhangs", "Gezieltes Ausblenden einzelner Strahlen", "Quittieren nach einem Stopp", "Umschalten der Scannerfelder"], 1, "Beim Blanking werden einzelne Strahlen ausgeblendet. Das kurze Überbrücken heißt Muting."], ["Bei welchem Typ der Zweihandschaltung müssen beide Taster innerhalb von 0,5 s gedrückt werden?", ["Typ 1", "Typ 2", "Typ 3", "Bei allen"], 2, "Typ 3 verlangt die Gleichzeitigkeit innerhalb von 0,5 s."], ["Was macht ein Not-Aus im Unterschied zum Not-Halt?", ["Er stoppt nur die Bewegung", "Er schaltet die elektrische Energie ab", "Er verlangsamt die Maschine", "Er quittiert Störungen"], 1, "Not-Aus schaltet die Energie ab (bei elektrischen Gefährdungen), Not-Halt stoppt die gefährliche Bewegung."], ["Wie viele ortsfeste Maschinen sind laut HVBG-Report mindestens von Manipulation betroffen?", ["7 %", "17 %", "37 %", "57 %"], 2, "Mindestens 37 % – meist, um schneller oder bequemer zu arbeiten."], ["Aus welchen Teilen besteht eine Sicherheitsfunktion?", ["Sensor, Logik, Aktor", "Sender, Empfänger, Spiegel", "Schalter, Lampe, Motor", "SPS, HMI, Netzteil"], 0, "Der Sensor erfasst, die Logik wertet aus, der Aktor schaltet ab."], ["Welcher Performance Level ist die höchste Stufe?", ["PL a", "PL c", "PL e", "PL 4"], 2, "PL reicht von a bis e, e ist die höchste Stufe."], ["Welche Kategorie ist zweikanalig?", ["B", "1", "2", "3"], 3, "Kategorien 3 und 4 sind zweikanalig."], ["Wofür steht DC?", ["Direct Current", "Diagnoseabdeckung", "Doppelkanal", "Dauerbetrieb"], 1, "DC = Diagnoseabdeckung: Anteil gefährlicher Fehler, den die Überwachung erkennt."], ["Welche Schutzeinrichtung passt, wenn Teile wegfliegen können?", ["Lichtvorhang", "Laserscanner", "Feststehende trennende Schutzeinrichtung", "Zweihandschaltung"], 2, "Nur trennende Schutzeinrichtungen halten Teile und Späne zurück."], ["Wie lautet die Formel für den Sicherheitsabstand nach ISO 13855:2010?", ["S = K · T + C", "S = K / T + C", "S = K + T · C", "S = T · C − K"], 0, "S = K · T + C. In der Ausgabe 2024: S = K · T + DDS + Z."], ["T = 0,25 s, d = 14 mm. Wie groß ist S?", ["400 mm", "450 mm", "500 mm", "528 mm"], 2, "S = 2000 mm/s · 0,25 s + 0 = 500 mm."], ["Wie groß ist DDS (früher C) bei 30 mm Auflösung?", ["0 mm", "64 mm", "128 mm", "240 mm"], 2, "DDS = 8 · (30 − 14) mm = 128 mm."], ["Warum misst man die Nachlaufzeit mehrmals?", ["Für einen Mittelwert", "Weil der größte Wert zählt", "Weil es die SPS verlangt", "Um K zu bestimmen"], 1, "Für die Berechnung nimmt man den größten gemessenen Wert."], ["Welche Stoppkategorie darf NICHT im Gefahrenfall verwendet werden?", ["Stopp 0", "Stopp 1", "Stopp 2", "Keine"], 2, "Bei Stopp 2 bleibt die Energie an – nur für den Betriebsartenwechsel."], ["Wie heißt die Prüfung der Sicherheitsfunktionen vor der Inbetriebnahme?", ["Validierung", "Kalibrierung", "Zertifizierung", "Quittierung"], 0, "Validierung nach DIN EN ISO 13849-2."], ["Was gehört zum Basisschutz?", ["RCD 30 mA", "Isolierung und Abdeckungen", "Automatische Abschaltung", "Potenzialausgleich"], 1, "Basisschutz verhindert das direkte Berühren aktiver Teile."], ["In welcher Zeit muss ein Endstromkreis bei 230 V im TN-System abschalten?", ["0,1 s", "0,4 s", "1 s", "5 s"], 1, "0,4 s für Endstromkreise, 5 s für Verteilerstromkreise."], ["Bei welchem Vielfachen von In löst ein LS-Schalter Charakteristik C magnetisch aus?", ["3 bis 5", "5 bis 10", "10 bis 20", "1,13 bis 1,45"], 1, "B: 3–5, C: 5–10, D: 10–20 × In."], ["Ib = 12 A, Iz = 19,5 A. Welcher LS-Schalter passt?", ["10 A", "16 A", "20 A", "25 A"], 1, "Ib ≤ In ≤ Iz: 12 A ≤ 16 A ≤ 19,5 A."], ["Welcher RCD-Typ erfasst auch glatte Gleichfehlerströme?", ["Typ AC", "Typ A", "Typ F", "Typ B"], 3, "Typ B – wichtig bei dreiphasigen Frequenzumrichtern."], ["Ein Motor hat 14,5 A Nennstrom und läuft im Stern-Dreieck-Anlauf, der Motorschutz sitzt im Strang. Worauf stellt man ihn ein?", ["14,5 A", "ca. 8,4 A", "ca. 25 A", "7,25 A"], 1, "0,58 · 14,5 A ≈ 8,4 A."], ["Was ist die zweite der fünf Sicherheitsregeln?", ["Freischalten", "Gegen Wiedereinschalten sichern", "Erden und kurzschließen", "Spannungsfreiheit feststellen"], 1, "Dazu gehören Schloss am Hauptschalter und das Warnschild."], ["Was macht das PNOZ, wenn der Not-Halt gedrückt wird?", ["Es meldet nur eine Störung", "Es schaltet über seine Sicherheitskontakte die Schütze ab", "Es bremst den Motor über die SPS", "Es löst den RCD aus"], 1, "Beide Kanäle öffnen, das PNOZ schaltet ab, beide Schütze fallen ab."]];
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString('de-DE');
+const fmt2=n=>(Math.round(n*1000)/1000).toLocaleString('de-DE');
+
+/* Speicher – nur Komfort, darf fehlen */
+let store={known:[],best:null,solved:0};
+try{const s=JSON.parse(localStorage.getItem('se-lernapp-v2')||'null');if(s)store=Object.assign(store,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('se-lernapp-v2',JSON.stringify(store))}catch(e){}stats()};
+function stats(){$('stK').textContent=store.known.length+'/'+CARDS.length;$('stQ').textContent=store.best==null?'–':store.best+'/10';$('stR').textContent=store.solved}
+
+/* Navigation */
+const views=['karten','quiz','abstand','elektrik'];
+function route(){const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'karten';
+  document.querySelectorAll('section[data-view]').forEach(s=>s.classList.toggle('on',s.dataset.view===v));
+  document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v)&&a.setAttribute('aria-current','page'));}
+window.addEventListener('hashchange',route);
+
+/* Lernkarten */
+const cats=['Alle','Funktionsweise','Auswahl','Einstellung','Elektrik'];
+let cat='Alle',order=CARDS.map((_,i)=>i),pos=0;
+$('cats').innerHTML=cats.map(c=>`<button class="chip" data-c="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
+function list(){return order.filter(i=>(cat==='Alle'||CARDS[i][0]===cat)&&(!$('onlyOpen').checked||!store.known.includes(i)))}
+function showCard(){const L=list();const card=$('card');card.classList.remove('flip');
+  const inCat=CARDS.map((c,i)=>i).filter(i=>cat==='Alle'||CARDS[i][0]===cat);const k=inCat.filter(i=>store.known.includes(i)).length;
+  $('kBar').style.width=(inCat.length?k/inCat.length*100:0)+'%';
+  if(!L.length){$('cCat').textContent=cat;$('cQ').textContent='Alle Karten in diesem Bereich sind gewusst. Stark!';$('cA').textContent='Nimm den Haken bei „nur offene Karten“ raus, um alle zu wiederholen.';$('cKnown').hidden=true;$('kInfo').textContent=k+' von '+inCat.length+' gewusst';return}
+  pos=Math.max(0,Math.min(pos,L.length-1));const i=L[pos];
+  $('cCat').textContent=CARDS[i][0]+' · Karte '+(pos+1)+' von '+L.length;$('cQ').textContent=CARDS[i][1];$('cA').textContent=CARDS[i][2];
+  $('cKnown').hidden=!store.known.includes(i);$('kInfo').textContent=k+' von '+inCat.length+' gewusst';}
+$('cats').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;cat=b.dataset.c;pos=0;
+  document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));showCard()});
+$('onlyOpen').addEventListener('change',()=>{pos=0;showCard()});
+$('card').addEventListener('click',()=>$('card').classList.toggle('flip'));
+$('prev').addEventListener('click',()=>{pos=Math.max(0,pos-1);showCard()});
+$('mix').addEventListener('click',()=>{for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}pos=0;showCard()});
+function next(){const L=list();if(!L.length)return showCard();pos=(pos+1)%L.length;showCard()}
+$('got').addEventListener('click',()=>{const L=list();if(!L.length)return;const i=L[pos];if(!store.known.includes(i))store.known.push(i);save();
+  if($('onlyOpen').checked){showCard()}else next()});
+$('again').addEventListener('click',()=>{const L=list();if(!L.length)return;const i=L[pos];store.known=store.known.filter(x=>x!==i);save();next()});
+document.addEventListener('keydown',e=>{if(!$('card').closest('section').classList.contains('on'))return;if(e.target.matches('input,select'))return;
+  if(e.key===' '&&e.target!==$('card')){e.preventDefault();$('card').classList.toggle('flip')}
+  if(e.key==='ArrowRight')next();if(e.key==='ArrowLeft'){pos=Math.max(0,pos-1);showCard()}});
+
+/* Quiz */
+let qs=[],qi=0,qScore=0,wrong=[];
+function quizStart(){const idx=QUIZ.map((_,i)=>i).sort(()=>Math.random()-.5).slice(0,10);qs=idx;qi=0;qScore=0;wrong=[];quizShow()}
+function quizIntro(){$('quizBox').innerHTML=`<div class="qmeta">${QUIZ.length} Fragen im Pool</div><p class="qq">Bereit für eine Runde mit 10 Fragen?</p>
+  <p style="margin:0 0 18px;color:var(--mut)">${store.best==null?'Noch keine Runde gespielt.':'Dein Bestwert: '+store.best+' von 10.'}</p><button class="btn main" id="qGo">Quiz starten</button>`;
+  $('qGo').addEventListener('click',quizStart)}
+function quizShow(){const [q,opts,c,ex]=QUIZ[qs[qi]];const keys='ABCD';
+  $('quizBox').innerHTML=`<div class="qmeta">Frage ${qi+1} von 10 · ${qScore} richtig</div><div class="bar" style="margin-top:0"><i style="width:${qi*10}%"></i></div><p class="qq">${q}</p>
+  <div class="opts">${opts.map((o,i)=>`<button class="opt" data-i="${i}"><span class="k">${keys[i]}</span><span>${o}</span></button>`).join('')}</div><div id="qEx"></div>`;
+  $('quizBox').querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.i;const ok=i===c;if(ok)qScore++;else wrong.push(qs[qi]);
+    $('quizBox').querySelectorAll('.opt').forEach(x=>{x.disabled=true;const xi=+x.dataset.i;if(xi===c)x.classList.add('right');else if(xi===i)x.classList.add('wrong')});
+    $('qEx').innerHTML=`<div class="expl"><b style="color:${ok?'var(--grn)':'var(--red)'}">${ok?'Richtig!':'Leider falsch.'}</b>${ex}</div><div class="row" style="margin-top:14px"><button class="btn main" id="qNext">${qi<9?'Nächste Frage':'Auswertung'}</button></div>`;
+    $('qNext').focus();$('qNext').addEventListener('click',()=>{qi++;qi<10?quizShow():quizEnd()})}))}
+function quizEnd(){if(store.best==null||qScore>store.best)store.best=qScore;save();
+  const msg=qScore>=9?'Hervorragend – du bist bereit für die Präsentation.':qScore>=7?'Gut gemacht! Schau dir die Fehler noch einmal an.':'Wiederhole die Lernkarten und versuch es noch einmal.';
+  $('quizBox').innerHTML=`<div class="qmeta">Auswertung</div><div class="score">${qScore}<span style="font-size:.35em"> / 10</span></div><p style="margin:8px 0 18px">${msg}</p>
+  ${wrong.length?`<b>Das solltest du wiederholen:</b><ul class="review">${wrong.map(i=>`<li><b>${QUIZ[i][0]}</b>Richtig: ${QUIZ[i][1][QUIZ[i][2]]}. ${QUIZ[i][3]}</li>`).join('')}</ul>`:''}
+  <div class="row" style="margin-top:18px"><button class="btn main" id="qAgain">Neue Runde</button></div>`;$('qAgain').addEventListener('click',quizStart)}
+
+/* Sicherheitsabstand */
+function calc(tl,ts,tn,d,z){const T=(tl+ts+tn)/1000,dds=Math.max(0,8*(d-14)),kt=2000*T,s1=kt+dds+z;const st=[];
+  st.push(`T = ${fmt(tl)} + ${fmt(ts)} + ${fmt(tn)} ms = <b>${fmt2(T)} s</b>`);
+  st.push(`D<sub>DS</sub> = 8 · (${d} − 14) mm = <b>${fmt(dds)} mm</b>`);
+  st.push(`S = 2000 mm/s · ${fmt2(T)} s + ${fmt(dds)} mm + ${fmt(z)} mm = <b>${fmt(s1)} mm</b>`);
+  let S=s1,K=2000,kt2=kt;
+  if(s1>500){K=1600;kt2=1600*T;const s2=kt2+dds+z;S=Math.max(500,s2);
+    st.push(`Größer als 500 mm → mit K = 1600 mm/s: ${fmt(kt2)} + ${fmt(dds)} + ${fmt(z)} = <b>${fmt(s2)} mm</b>`+(s2<500?' → Mindestwert <b>500 mm</b>':''))}
+  else if(s1<100){S=100;st.push('Kleiner als 100 mm → Mindestwert <b>100 mm</b>')}
+  else st.push('Zwischen 100 und 500 mm → Ergebnis bleibt.');
+  return {S,steps:st,parts:[kt2,dds,z,Math.max(0,S-kt2-dds-z)]}}
+function updCalc(){const v=id=>Math.max(0,parseFloat($(id).value)||0);const r=calc(v('tL'),v('tS'),v('tN'),+$('dd').value,v('zz'));
+  $('sOut').innerHTML=`${fmt(r.S)} <small>mm</small>`;$('steps').innerHTML=r.steps.map(s=>`<li>${s}</li>`).join('');
+  const cols=['#ffc400','#ff8a5c','#8fd3ff','#cfd3da'],lab=['K·T','DDS','Z','+'];const tot=r.parts.reduce((a,b)=>a+b,0)||1;
+  $('segBar').innerHTML=r.parts.map((p,i)=>p>0?`<div style="width:${p/tot*100}%;background:${cols[i]}" title="${lab[i]}: ${fmt(p)} mm">${p/tot>.12?fmt(p):''}</div>`:'').join('')}
+['tL','tS','tN','dd','zz'].forEach(id=>$(id).addEventListener('input',updCalc));
+let task=null;
+function newTask(){const pick=a=>a[Math.floor(Math.random()*a.length)];
+  task={tl:pick([10,15,20,25,30]),ts:pick([10,15,20]),tn:pick([80,120,150,170,200,230,260,300]),d:pick([14,14,20,30,40]),z:0};
+  task.r=calc(task.tl,task.ts,task.tn,task.d,0);
+  $('taskQ').innerHTML=`Ein Lichtvorhang mit <b>${task.d} mm</b> Auflösung hat <b>${task.tl} ms</b> Ansprechzeit, die Sicherheitssteuerung braucht <b>${task.ts} ms</b>, die Maschine läuft <b>${task.tn} ms</b> nach. Z = 0. Wie groß muss der Trennungsabstand S sein?`;
+  $('taskIn').value='';$('taskFb').innerHTML=''}
+$('taskNew').addEventListener('click',newTask);
+function check(){if(!task)return;const x=parseFloat(($('taskIn').value||'').replace(',','.'));if(isNaN(x)){$('taskFb').innerHTML='<div class="fb bad">Bitte gib eine Zahl in mm ein.</div>';return}
+  const ok=Math.abs(x-task.r.S)<=1;if(ok&&!task.done){store.solved++;task.done=true;save()}
+  $('taskFb').innerHTML=`<div class="fb ${ok?'good':'bad'}"><b>${ok?'Richtig!':'Noch nicht – die Lösung ist '+fmt(task.r.S)+' mm.'}</b><ol class="steps">${task.r.steps.map(s=>`<li>${s}</li>`).join('')}</ol></div>`}
+$('taskChk').addEventListener('click',check);$('taskIn').addEventListener('keydown',e=>{if(e.key==='Enter')check()});
+
+/* Schaltschrank */
+const fmtA=n=>(Math.round(n*10)/10).toLocaleString('de-DE');
+function updMotor(){const v=id=>parseFloat($(id).value)||0;const P=v('mP')*1000,U=v('mU'),c=v('mC'),e=v('mE');
+  if(!(P>0&&U>0&&c>0&&e>0)){$('mOut').innerHTML='– <small>A</small>';$('mSteps').innerHTML='';return}
+  const In=P/(Math.sqrt(3)*U*c*e);const sd=$('mA').value==='sd';const I=sd?In*0.58:In;
+  $('mOut').innerHTML=`${fmtA(I)} <small>A</small>`;
+  const st=[`I<sub>n</sub> = P / (√3 · U · cos φ · η)`,`I<sub>n</sub> = ${fmt(P)} W / (√3 · ${fmt(U)} V · ${c.toLocaleString('de-DE')} · ${e.toLocaleString('de-DE')}) = <b>${fmtA(In)} A</b>`];
+  if(sd)st.push(`Im Wicklungsstrang fließt nur der Strangstrom: 0,58 · ${fmtA(In)} A = <b>${fmtA(I)} A</b>`);else st.push('Direktanlauf: Einstellwert = Bemessungsstrom.');
+  $('mSteps').innerHTML=st.map(s=>`<li>${s}</li>`).join('')}
+['mP','mU','mC','mE','mA'].forEach(id=>$(id).addEventListener('input',updMotor));
+const LSN=[6,10,13,16,20,25,32,40,50,63];
+const LEIT=[['1,5 mm²',16.5],['1,5 mm²',19.5],['2,5 mm²',23],['2,5 mm²',27],['4 mm²',30],['4 mm²',36],['6 mm²',46]];
+let ls=null;
+function newLs(){let ib,iz,ok;do{const l=LEIT[Math.floor(Math.random()*LEIT.length)];iz=l[1];ib=Math.round((4+Math.random()*(iz-5))*2)/2;ok=LSN.filter(n=>n>=ib&&n<=iz);ls={ib,iz,ok,q:l[0],done:false}}while(!ok.length);
+  $('lsQ').innerHTML=`Ein Stromkreis hat einen Betriebsstrom von <b>I<sub>b</sub> = ${ib.toLocaleString('de-DE')} A</b>. Die Leitung (${ls.q}) verträgt bei dieser Verlegeart <b>I<sub>z</sub> = ${iz.toLocaleString('de-DE')} A</b>. Welchen Bemessungsstrom I<sub>n</sub> wählst du? (Nimm den kleinsten passenden.)`;
+  const opts=LSN.filter(n=>n>=6&&n<=50);$('lsOpts').innerHTML=opts.map(n=>`<button class="opt" data-n="${n}" style="justify-content:center"><span>${n} A</span></button>`).join('');$('lsFb').innerHTML=''}
+$('lsOpts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||!ls)return;const n=+b.dataset.n;const best=ls.ok[0];const ok=n===best;
+  $('lsOpts').querySelectorAll('.opt').forEach(x=>{x.disabled=true;const xn=+x.dataset.n;if(xn===best)x.classList.add('right');else if(xn===n)x.classList.add('wrong')});
+  if(ok&&!ls.done){store.solved++;ls.done=true;save()}
+  const why=n<ls.ib?`${n} A ist kleiner als I<sub>b</sub> – der Schalter würde im Betrieb auslösen.`:n>ls.iz?`${n} A ist größer als I<sub>z</sub> – die Leitung wäre nicht mehr geschützt.`:ok?'':`${n} A erfüllt die Regel auch, der kleinste passende Wert ist aber ${best} A.`;
+  $('lsFb').innerHTML=`<div class="fb ${ok?'good':'bad'}"><b>${ok?'Richtig!':'Nicht ganz.'}</b> ${why} Regel: ${ls.ib.toLocaleString('de-DE')} A ≤ <b>${best} A</b> ≤ ${ls.iz.toLocaleString('de-DE')} A.</div>`});
+$('lsNew').addEventListener('click',newLs);
+const RG=['Freischalten','Gegen Wiedereinschalten sichern','Spannungsfreiheit allpolig feststellen','Erden und kurzschließen','Benachbarte, unter Spannung stehende Teile abdecken oder abschranken'];
+let rgOrder=[],rgPos=0,rgErr=0;
+function rgShow(){$('rgOpts').innerHTML=rgOrder.map(i=>`<button class="opt" data-i="${i}" ${i<rgPos?'disabled':''} style="${i<rgPos?'opacity:.35':''}"><span>${RG[i]}</span></button>`).join('');
+  $('rgDone').innerHTML=RG.slice(0,rgPos).map(r=>`<li>${r}</li>`).join('')}
+function rgNew(){rgOrder=RG.map((_,i)=>i).sort(()=>Math.random()-.5);rgPos=0;rgErr=0;$('rgFb').innerHTML='';rgShow()}
+$('rgOpts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||b.disabled)return;const i=+b.dataset.i;
+  if(i===rgPos){rgPos++;rgShow();if(rgPos===5){if(rgErr===0){store.solved++;save()}$('rgFb').innerHTML=`<div class="fb good"><b>Geschafft!</b> ${rgErr?rgErr+' Fehlversuch'+(rgErr>1?'e':'')+' – probier es gleich noch einmal ohne Fehler.':'Alle fünf Regeln ohne Fehler.'}</div>`}else $('rgFb').innerHTML=''}
+  else{rgErr++;$('rgFb').innerHTML=`<div class="fb bad">„${RG[i]}“ ist Regel ${i+1}. Welche Regel kommt als ${rgPos+1}.?</div>`}});
+$('rgNew').addEventListener('click',rgNew);
+
+route();stats();showCard();quizStart();updCalc();newTask();updMotor();newLs();rgNew();
+}
+</script>
+</body>
+</html>
